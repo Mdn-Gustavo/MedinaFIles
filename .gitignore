@@ -27,3 +27,5 @@
 !/xdg-desktop-portal-wlr/
 !/pacotes-void.txt 
 !/README.md
+*.bak
+*.mp4
