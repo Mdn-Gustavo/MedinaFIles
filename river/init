@@ -1,0 +1,114 @@
+#!/bin/sh
+
+export LANG=en_US.UTF-8
+export LC_ALL=en_US.UTF-8
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+
+dbus-update-activation-environment LANG LC_ALL WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP=river
+
+# Inicia PipeWire na sessão do usuário antes da Waybar
+if ! pgrep -x pipewire >/dev/null; then
+  pipewire &
+  sleep 0.5
+fi
+
+pkill -x waybar
+waybar &
+pgrep -x mako >/dev/null || mako &
+
+# Teclado e Cursor
+riverctl set-repeat 50 300
+riverctl focus-follows-cursor normal
+riverctl xcursor-theme breeze 24
+
+# Bordas
+
+# Programas principais
+riverctl map normal Super T spawn alacritty
+riverctl map normal Super D spawn "rofi -show drun"
+riverctl map normal Super Q close
+riverctl map normal Super+Shift R spawn "$HOME/.config/river/init"
+riverctl map normal Super+Shift E exit
+
+# Wallpapers e File Manager e Browser
+
+riverctl map normal Super X spawn librewolf
+riverctl map normal Super C spawn thunar
+swaybg -i /home/holy/Pictures/Wallpaper/wallhaven-k8jvm7.jpg -m fill &
+
+# Printscreen (salva PNG e copia como image/png para Ctrl+V)
+riverctl map normal None Print spawn 'f="$HOME/Pictures/Screenshots/$(date +%F_%H-%M-%S).png"; grim -g "$(slurp)" "$f" && wl-copy --type image/png < "$f"'
+riverctl map normal Super+Shift S spawn 'f="$HOME/Pictures/Screenshots/$(date +%F_%H-%M-%S).png"; grim -g "$(slurp)" "$f" && wl-copy --type image/png < "$f"'
+
+# Navegação entre janelas (Super + H J K L)
+riverctl map normal Super H focus-view left
+riverctl map normal Super J focus-view down
+riverctl map normal Super K focus-view up
+riverctl map normal Super L focus-view right
+
+# Trocar posição das janelas (Super + Shift + H J K L)
+riverctl map normal Super+Shift H swap left
+riverctl map normal Super+Shift J swap down
+riverctl map normal Super+Shift K swap up
+riverctl map normal Super+Shift L swap right
+
+# Alternar foco e promover janela secundária para master (zoom)
+riverctl map normal Super Tab focus-view next
+riverctl map normal Super Z zoom
+riverctl map normal Super+Shift Return zoom
+
+# Flutuante e Tela Cheia
+riverctl map normal Super Space toggle-float
+riverctl map normal Super F toggle-fullscreen
+
+# Redimensionar área principal e número de janelas master
+riverctl map normal Super+Alt H send-layout-cmd rivertile "main-ratio -0.05"
+riverctl map normal Super+Alt L send-layout-cmd rivertile "main-ratio +0.05"
+riverctl map normal Super I send-layout-cmd rivertile "main-count +1"
+riverctl map normal Super O send-layout-cmd rivertile "main-count -1"
+
+# Workspaces / Tags (1 a 9)
+for i in $(seq 1 9); do
+  tags=$((1 << ($i - 1)))
+  riverctl map normal Super $i set-focused-tags $tags
+  riverctl map normal Super+Shift $i set-view-tags $tags
+  riverctl map normal Super+Control $i toggle-view-tags $tags
+  riverctl map normal Super+Alt $i toggle-focused-tags $tags
+done
+
+# Tag 0: mostrar ou fixar janela em todos os workspaces
+all_tags=$(((1 << 32) - 1))
+riverctl map normal Super 0 set-focused-tags $all_tags
+riverctl map normal Super+Shift 0 set-view-tags $all_tags
+
+# Mouse
+riverctl map-pointer normal Super BTN_LEFT move-view
+riverctl map-pointer normal Super BTN_RIGHT resize-view
+riverctl map-pointer normal Super BTN_MIDDLE toggle-float
+
+# Regras de janelas flutuantes
+riverctl rule-add -app-id "pavucontrol" float
+riverctl rule-add -app-id "org.pulseaudio.pavucontrol" float
+riverctl rule-add -app-id "xdg-desktop-portal-gtk" float
+riverctl rule-add -app-id "it.mijorus.gearlever" float
+riverctl rule-add -app-id "com.github.tchx84.Flatseal" float
+
+# Controle de áudio (Super + F10/F11/F12)
+riverctl map normal Super F10 spawn "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+riverctl map normal Super F11 spawn "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+riverctl map normal Super F12 spawn "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"
+riverctl map normal None XF86AudioMute spawn "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+riverctl map normal None XF86AudioLowerVolume spawn "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+riverctl map normal None XF86AudioRaiseVolume spawn "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"
+
+# Layout padrão
+riverctl default-layout rivertile
+pkill -x rivertile
+rivertile -view-padding 4 -outer-padding 4 &
+pgrep -f "udiskie" >/dev/null || udiskie --smart-tray &
+
+# Bordas em TODAS as janelas (força SSD em navegadores e apps GTK/Electron)
+riverctl rule-add -app-id '*' ssd
+riverctl border-width 2
+riverctl border-color-focused 0x8ec2d8
+riverctl border-color-unfocused 0x252d36
